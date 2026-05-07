@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Xác Thực Bảo Mật 2 Lớp</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Hiệu ứng mờ ảo phía sau (Bento/Glassmorphism) */
+        .blob1 {
+            position: absolute; width: 250px; height: 250px; background: #3b82f6;
+            border-radius: 50%; filter: blur(80px); top: -50px; left: -50px; opacity: 0.5;
+        }
+        .blob2 {
+            position: absolute; width: 200px; height: 200px; background: #8b5cf6;
+            border-radius: 50%; filter: blur(80px); bottom: -50px; right: -50px; opacity: 0.5;
+        }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px 30px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+            z-height: 10;
+        }
+
+        h1 {
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p {
+            font-size: 14px;
+            color: #cbd5e1;
+            margin-bottom: 30px;
+            line-height: 1.5;
+        }
+
+        .math-box {
+            font-size: 28px;
+            font-weight: 800;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        input {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 20px;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+            outline: none;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        input:focus {
+            border-color: #8b5cf6;
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.3);
+        }
+
+        button {
+            width: 100%;
+            background: linear-gradient(to right, #3b82f6, #8b5cf6);
+            color: white;
+            border: none;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        .error-msg {
+            color: #ef4444;
+            font-size: 13px;
+            margin-top: 10px;
+            display: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="blob1"></div>
+    <div class="blob2"></div>
+    
+    <div class="glass-panel">
+        <h1>XÁC THỰC BẢO MẬT</h1>
+        <p>Hệ thống Anti-Cheat yêu cầu bạn giải phép toán dưới đây để chứng minh bạn là người thật.</p>
+        
+        <div class="math-box" id="mathQuestion">... + ... = ?</div>
+        <input type="number" id="answerInput" placeholder="Nhập kết quả..." inputmode="numeric">
+        <button onclick="checkAnswer()">XÁC NHẬN NGAY</button>
+        <div class="error-msg" id="errorMsg">Sai kết quả, vui lòng thử lại!</div>
+    </div>
+
+            <script>
+        // Khởi tạo WebApp
+        let tg = window.Telegram.WebApp;
+        tg.expand(); // Mở full màn hình
+
+        // Tạo phép toán
+        let num1 = Math.floor(Math.random() * 20) + 1;
+        let num2 = Math.floor(Math.random() * 20) + 1;
+        let correctAnswer = num1 + num2;
+
+        document.getElementById('mathQuestion').innerText = `${num1} + ${num2} = ?`;
+
+        // --- HÀM TẠO MÃ VÂN TAY THIẾT BỊ (ĐỘC QUYỀN) ---
+        function getDeviceID() {
+            let canvas = document.createElement('canvas');
+            let gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            let debugInfo = gl ? gl.getExtension('WEBGL_debug_renderer_info') : null;
+            let renderer = (gl && debugInfo) ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : 'unknown_gpu';
+            
+            // Kết hợp: Trình duyệt + Số CPU + Kích thước màn hình + Tên Card đồ họa
+            let str = navigator.userAgent + navigator.hardwareConcurrency + screen.width + screen.height + renderer;
+            
+            // Mã hóa thành chuỗi ID ngắn
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                let char = str.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return "DEV_" + Math.abs(hash).toString(16);
+        }
+
+        function checkAnswer() {
+            let userAnswer = parseInt(document.getElementById('answerInput').value);
+            let errorMsg = document.getElementById('errorMsg');
+
+            if (userAnswer === correctAnswer) {
+                let btn = document.querySelector('button');
+                btn.style.background = "#22c55e";
+                btn.innerText = "ĐANG QUÉT BẢO MẬT KÉP...";
+                errorMsg.style.display = "none";
+                
+                let deviceId = getDeviceID(); // Sinh mã thiết bị
+
+                // --- GỌI API LẤY IP VÀ GỬI CẢ IP + THIẾT BỊ VỀ BOT ---
+                fetch('https://api.ipify.org?format=json')
+                    .then(response => response.json())
+                    .then(data => {
+                        setTimeout(() => {
+                            // Cấu trúc gửi: verify_success|IP|MãThiếtBị
+                            tg.sendData("verify_success|" + data.ip + "|" + deviceId); 
+                        }, 1000);
+                    })
+                    .catch(error => {
+                        setTimeout(() => {
+                            tg.sendData("verify_success|unknown|" + deviceId); 
+                        }, 1000);
+                    });
+            } else {
+                errorMsg.style.display = "block";
+                document.getElementById('answerInput').value = "";
+            }
+        }
+    </script>
+</body>
+</html>
+
+
